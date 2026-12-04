@@ -248,6 +248,14 @@ fn parse_answer(output: &str) -> Result<String, String> {
         Ok(answer.chars().take(10000).collect())
     }
 }
+#[tauri::command]
+fn set_page_zoom(window: tauri::WebviewWindow, value: f64) -> Result<(), String> {
+    if !value.is_finite() || !(0.5..=3.0).contains(&value) {
+        return Err("Масштаб должен быть от 50 до 300 процентов.".into());
+    }
+    window.set_zoom(value).map_err(|error| error.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -278,6 +286,8 @@ fn main() {
                     *response.body_mut()=std::borrow::Cow::Owned(bytes);
                 }
             })
+            .initialization_script(include_str!("zoom.js"))
+            .zoom_hotkeys_enabled(false)
             .title("PythonTutor")
             .inner_size(1280.0, 850.0)
             .min_inner_size(800.0, 600.0)
@@ -327,6 +337,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_page_zoom,
             updates::app_version, updates::check_update, updates::install_update, updates::cancel_update, updates::finish_update,
             speech::speech_status, speech::speech_active_version, speech::speech_installed_versions, speech::activate_speech,
             speech::install_speech,
